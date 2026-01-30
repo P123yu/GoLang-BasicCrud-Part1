@@ -5,12 +5,13 @@ import (
 	"github.com/piyush/go-gin-gorm-crud/controllers"
 )
 
-func UserRoutes(r *gin.Engine) {
-	api := r.Group("/api")
-
-	api.POST("/users", controllers.CreateUser)
-	api.GET("/users", controllers.GetUsers)
-	api.GET("/users/:id", controllers.GetUserById)
-	api.PUT("/users/:id", controllers.UpdateUser)
-	api.DELETE("/users/:id", controllers.DeleteUser)
+func UserRoutes(r *gin.Engine, controller *controllers.UserController) {
+	users := r.Group("/users")
+	{
+		users.POST("", controller.CreateUser)       // POST /users
+		users.GET("", controller.GetUsers)          // GET /users
+		users.GET("/:id", controller.GetUser)       // GET /users/:id
+		users.PUT("/:id", controller.UpdateUser)    // PUT /users/:id
+		users.DELETE("/:id", controller.DeleteUser) // DELETE /users/:id
+	}
 }

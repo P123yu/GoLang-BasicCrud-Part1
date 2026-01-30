@@ -2,71 +2,99 @@ package controllers
 
 import (
 	"net/http"
+	"strconv"
 
 	"github.com/gin-gonic/gin"
-	"github.com/piyush/go-gin-gorm-crud/config"
 	"github.com/piyush/go-gin-gorm-crud/models"
+	"github.com/piyush/go-gin-gorm-crud/services"
 )
 
-// CREATE
-func CreateUser(c *gin.Context) {
-	var user models.User
+type UserController struct {
+	service services.IUserService
+}
 
-	if err := c.ShouldBindJSON(&user); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+func NewUserController(service services.IUserService) *UserController {
+	return &UserController{service: service}
+}
+
+func (c *UserController) CreateUser(ctx *gin.Context) {
+	var user models.User
+	if err := ctx.ShouldBindJSON(&user); err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 
-	config.DB.Create(&user)
-	c.JSON(http.StatusCreated, user)
-}
-
-// READ ALL
-func GetUsers(c *gin.Context) {
-	var users []models.User
-	config.DB.Find(&users)
-	c.JSON(http.StatusOK, users)
-}
-
-// READ ONE
-func GetUserById(c *gin.Context) {
-	id := c.Param("id")
-	var user models.User
-
-	if err := config.DB.First(&user, id).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "User not found"})
+	if err := c.service.CreateUser(&user); err != nil {
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
 
-	c.JSON(http.StatusOK, user)
+	ctx.JSON(http.StatusCreated, user)
 }
 
-// UPDATE
-func UpdateUser(c *gin.Context) {
-	id := c.Param("id")
-	var user models.User
-
-	if err := config.DB.First(&user, id).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "User not found"})
+func (c *UserController) GetUsers(ctx *gin.Context) {
+	users, err := c.service.GetUsers()
+	if err != nil {
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
 
-	c.ShouldBindJSON(&user)
-	config.DB.Save(&user)
-
-	c.JSON(http.StatusOK, user)
+	ctx.JSON(http.StatusOK, users)
 }
 
-// DELETE
-func DeleteUser(c *gin.Context) {
-	id := c.Param("id")
-	var user models.User
-
-	if err := config.DB.First(&user, id).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "User not found"})
+func (c *UserController) GetUser(ctx *gin.Context) {
+	idParam := ctx.Param("id")
+	id, err := strconv.Atoi(idParam)
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid user ID"})
 		return
 	}
 
-	config.DB.Delete(&user)
-	c.JSON(http.StatusOK, gin.H{"message": "User deleted"})
+	user, err := c.service.GetUser(uint(id))
+	if err != nil {
+		ctx.JSON(http.StatusNotFound, gin.H{"error": "user not found"})
+		return
+	}
+
+	ctx.JSON(http.StatusOK, user)
+}
+
+func (c *UserController) UpdateUser(ctx *gin.Context) {
+	idParam := ctx.Param("id")
+	id, err := strconv.Atoi(idParam)
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid user ID"})
+		return
+	}
+
+	var user models.User
+	if err := ctx.ShouldBindJSON(&user); err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	user.ID = uint(id)
+
+	if err := c.service.UpdateUser(&user); err != nil {
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	ctx.JSON(http.StatusOK, user)
+}
+
+func (c *UserController) DeleteUser(ctx *gin.Context) {
+	idParam := ctx.Param("id")
+	id, err := strconv.Atoi(idParam)
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid user ID"})
+		return
+	}
+
+	if err := c.service.DeleteUser(uint(id)); err != nil {
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	ctx.JSON(http.StatusOK, gin.H{"message": "user deleted successfully"})
 }
