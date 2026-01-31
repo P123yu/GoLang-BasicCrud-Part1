@@ -3,50 +3,55 @@ package services
 import (
 	"errors"
 
-	"github.com/piyush/go-gin-gorm-crud/config"
 	"github.com/piyush/go-gin-gorm-crud/models"
+	"github.com/piyush/go-gin-gorm-crud/repositories"
 )
 
-// UserService handles user database operations
-type UserService struct{}
-
-// NewUserService returns a new UserService
-func NewUserService() IUserService {
-	return &UserService{}
+type UserService struct {
+	repo repositories.UserRepository
 }
 
-// CreateUser creates a new user
-func (s *UserService) CreateUser(user *models.User) error {
-	return config.DB.Create(user).Error
+func NewUserService(repo repositories.UserRepository) IUserService {
+	return &UserService{repo: repo}
 }
 
-// GetUsers retrieves all users
+// CreateUser → returns created user
+func (s *UserService) CreateUser(user *models.User) (*models.User, error) {
+	return s.repo.Create(user)
+}
+
+// GetUsers
 func (s *UserService) GetUsers() ([]models.User, error) {
-	var users []models.User
-	err := config.DB.Find(&users).Error
-	return users, err
+	return s.repo.FindAll()
 }
 
-// GetUser retrieves a single user by ID
-func (s *UserService) GetUser(id uint) (*models.User, error) {
-	var user models.User
-	err := config.DB.First(&user, id).Error
+// GetUser
+func (s *UserService) GetUser(id int) (*models.User, error) {
+	user, err := s.repo.FindByID(id)
 	if err != nil {
 		return nil, errors.New("user not found")
 	}
-	return &user, nil
+	return user, nil
 }
 
-// UpdateUser updates an existing user
-func (s *UserService) UpdateUser(user *models.User) error {
-	return config.DB.Save(user).Error
+// UpdateUser → FAIL if user not exists
+func (s *UserService) UpdateUser(user *models.User) (*models.User, error) {
+	_, err := s.repo.FindByID(user.ID)
+	if err != nil {
+		return nil, errors.New("user not found")
+	}
+	return s.repo.Update(user)
 }
 
-// DeleteUser deletes a user by ID
-func (s *UserService) DeleteUser(id uint) error {
-	var user models.User
-	if err := config.DB.First(&user, id).Error; err != nil {
+// DeleteUser
+func (s *UserService) DeleteUser(id int) error {
+	_, err := s.repo.FindByID(id)
+	if err != nil {
 		return errors.New("user not found")
 	}
-	return config.DB.Delete(&user).Error
+	return s.repo.Delete(id)
+}
+
+func (s *UserService) FindByNameAndCity(name, city string) ([]models.User, error) {
+	return s.repo.FindByNameAndCity(name, city)
 }
